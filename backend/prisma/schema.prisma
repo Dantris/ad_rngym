@@ -1,0 +1,135 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id             String   @id @default(uuid())
+  email          String   @unique
+  password       String
+  firstName      String
+  lastName       String
+  dateOfBirth    DateTime
+  gender         String
+  fitnessLevel   String
+  interests      Json
+  latitude       Float    @default(0)
+  longitude      Float    @default(0)
+  address        String?
+  city           String?
+  country        String?
+  profilePicture String?
+  bio            String?
+  isVerified     Boolean  @default(false)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  Activity          Activity[]
+  VerificationToken VerificationToken[]
+  PushTokens        PushToken[]
+  messagesSent      Message[]           @relation("MessageSender")
+  messagesReceived  Message[]           @relation("MessageRecipient")
+
+  // Reviews
+  reviewsByMe    Review[] @relation("ReviewsByMe")
+  reviewsAboutMe Review[] @relation("ReviewsAboutMe")
+}
+
+model Activity {
+  id          String   @id @default(uuid())
+  userId      String
+  type        String
+  title       String
+  notes       String?
+  startsAt    DateTime
+  durationMin Int
+  intensity   String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  acceptedByUserId String?
+  canceledAt       DateTime?
+
+  user User @relation(fields: [userId], references: [id])
+
+  // Messages tied to this activity's chat
+  messages Message[]
+
+  // Reviews for this activity
+  reviews Review[]
+
+  @@index([userId, startsAt])
+  @@index([startsAt])
+  @@index([acceptedByUserId])
+  @@index([canceledAt])
+}
+
+model VerificationToken {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model PushToken {
+  id        String   @id @default(cuid())
+  userId    String
+  token     String   @unique
+  platform  String? // "ios" | "android" | "web" etc.
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Message {
+  id          String    @id @default(cuid())
+  activityId  String
+  senderId    String
+  recipientId String
+  body        String
+  createdAt   DateTime  @default(now())
+  readAt      DateTime?
+
+  activity  Activity @relation(fields: [activityId], references: [id], onDelete: Cascade)
+  sender    User     @relation("MessageSender", fields: [senderId], references: [id], onDelete: Cascade)
+  recipient User     @relation("MessageRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+
+  @@index([activityId, createdAt])
+  @@index([senderId])
+  @@index([recipientId, readAt])
+}
+
+model Review {
+  id           String   @id @default(cuid())
+  activityId   String
+  reviewerId   String
+  targetUserId String
+  rating       Int // 1–5
+  comment      String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  activity   Activity @relation(fields: [activityId], references: [id], onDelete: Cascade)
+  reviewer   User     @relation("ReviewsByMe", fields: [reviewerId], references: [id], onDelete: Cascade)
+  targetUser User     @relation("ReviewsAboutMe", fields: [targetUserId], references: [id], onDelete: Cascade)
+
+  @@unique([activityId, reviewerId]) // one review per activity per reviewer
+  @@index([targetUserId])
+}
