@@ -1,5 +1,16 @@
-node_modules
-# Keep environment variables out of version control
+# Dependencies
+node_modules/
+
+# Environment variables
 .env
 
+# Prisma generated output
 /src/generated/prisma
+
+# Build output
+dist/
+
+# Generated TypeScript artifacts
+*.js.map
+*.d.ts
+*.d.ts.map

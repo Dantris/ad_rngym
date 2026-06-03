@@ -5,12 +5,22 @@ node_modules/
 .env
 **/.env
 .env.local
+**/.env.local
+*.env.backup
+.env.*.backup
+**/.env.*.backup
 
 # Build
 dist/
 build/
 **/dist/
 **/build/
+backend/dist/
+backend/src/**/*.js
+backend/src/**/*.js.map
+backend/src/**/*.d.ts
+backend/src/**/*.d.ts.map
+!backend/src/types/resend.d.ts
 
 # IDE
 .vscode/
