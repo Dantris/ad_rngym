@@ -4,6 +4,14 @@ import { z } from 'zod';
 import { prisma } from '../db/prisma.js';
 import { requireAuth, type AuthRequest } from '../middleware/auth.js';
 import { sendPushToUser } from '../services/pushNotifications.js';
+import {
+    getExcludedUserIdsForSafety,
+    hasSafetyBlockBetween,
+} from '../services/safety.js';
+import {
+    safeTrackTelemetryEvent,
+    TELEMETRY_EVENTS,
+} from '../services/telemetry.js';
 
 const router = Router();
 
@@ -65,6 +73,15 @@ async function assertActivityParticipant(activityId: string, userId: string) {
     }
 
     const otherUserId = userId === act.userId ? act.acceptedByUserId : act.userId;
+    const blockStatus = await hasSafetyBlockBetween(userId, otherUserId);
+
+    if (blockStatus.isBlocked) {
+        return {
+            ok: false as const,
+            status: 403,
+            error: 'Conversation unavailable because one of you blocked the other',
+        };
+    }
 
     return {
         ok: true as const,
@@ -119,12 +136,26 @@ router.post('/', requireAuth, async (req: AuthRequest, res) => {
                 check.otherUserId,
                 preview,
                 'New message',
-                { activityId, messageId: message.id },
+                {
+                    type: 'chat_message',
+                    target: 'chat',
+                    activityId,
+                    messageId: message.id,
+                },
             );
         } catch (err) {
             console.error('[MESSAGE_PUSH] failed:', err);
         }
     })();
+
+    void safeTrackTelemetryEvent({
+        eventType: TELEMETRY_EVENTS.messageSent,
+        userId: req.user.id,
+        activityId,
+        metadata: {
+            length: body.length,
+        },
+    });
 
     return res.status(201).json({ message });
 });
@@ -145,6 +176,9 @@ router.get('/unread/count', requireAuth, async (req: AuthRequest, res) => {
         where: {
             recipientId: me,
             readAt: null,
+            senderId: {
+                notIn: await getExcludedUserIdsForSafety(me),
+            },
         },
         _count: {
             _all: true,
@@ -155,7 +189,10 @@ router.get('/unread/count', requireAuth, async (req: AuthRequest, res) => {
     let total = 0;
 
     for (const g of grouped) {
-        const count = g._count._all;
+        const count =
+            typeof g._count === 'object' && g._count
+                ? (g._count._all ?? 0)
+                : 0;
         byActivity[g.activityId] = count;
         total += count;
     }

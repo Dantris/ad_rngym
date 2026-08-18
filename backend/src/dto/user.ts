@@ -7,7 +7,9 @@ export type UserUpdateDto = {
     bio?: string | null;
     fitnessLevel?: FitnessLevel;
     interests?: string[];              // store to JSON column
+    discoveryRadiusKm?: number;
     profilePicture?: string | null;    // allow null to clear
+    profilePictures?: string[];
     // Location as a structured object (future-safe)
     location?: {
         latitude: number;

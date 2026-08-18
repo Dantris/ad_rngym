@@ -1,0 +1,2 @@
+ALTER TABLE "User"
+ADD COLUMN "profilePictures" TEXT[] DEFAULT ARRAY[]::TEXT[] NOT NULL;

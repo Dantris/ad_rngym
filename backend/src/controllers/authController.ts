@@ -5,6 +5,7 @@ import { PrismaClientKnownRequestError } from '@prisma/client/runtime/library';
 import { createUser, findUserByEmail, sanitizeUser } from '../models/User.js';
 import { hashPassword, comparePassword } from '../utils/hashPassword.js';
 import { generateToken } from '../utils/generateToken.js';
+import { createAuthSession } from '../services/authSessions.js';
 
 function isUniqueConstraintError(err: unknown): err is PrismaClientKnownRequestError {
     return err instanceof PrismaClientKnownRequestError && err.code === 'P2002';
@@ -46,8 +47,8 @@ export const register = async (req: Request, res: Response) => {
             gender,
         });
 
-        // Issue JWT
         const token = generateToken(user.id, user.email);
+        const { refreshToken } = await createAuthSession(user.id);
 
         // Expose full user to auth route so it can send verification email.
         // (routes/auth.ts wraps register and reads res.locals.user)
@@ -57,6 +58,7 @@ export const register = async (req: Request, res: Response) => {
         return res.status(201).json({
             user: sanitizeUser(user),
             token,
+            refreshToken,
         });
     } catch (err: unknown) {
         if (isUniqueConstraintError(err)) {
@@ -82,10 +84,12 @@ export const login = async (req: Request, res: Response) => {
         }
 
         const token = generateToken(user.id, user.email);
+        const { refreshToken } = await createAuthSession(user.id);
 
         return res.json({
             user: sanitizeUser(user),
             token,
+            refreshToken,
         });
     } catch (err: unknown) {
         console.error('Login error:', err);

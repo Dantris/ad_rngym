@@ -8,7 +8,14 @@ declare module 'resend' {
                 subject: string;
                 html?: string;
                 text?: string;
-            }): Promise<unknown>;
+            }): Promise<{
+                data: { id: string } | null;
+                error: {
+                    message: string;
+                    name?: string;
+                    statusCode?: number;
+                } | null;
+            }>;
         };
     }
 }

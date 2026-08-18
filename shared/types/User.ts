@@ -28,9 +28,11 @@ export interface User {
     dateOfBirth: Date;
     gender: Gender;
     profilePicture?: string;
+    profilePictures?: string[];
     bio?: string;
     fitnessLevel: FitnessLevel;
     interests: string[]; // Activity types they are interested in
+    discoveryRadiusKm: number;
     location: Location;
     isVerified: boolean;
     createdAt: Date;

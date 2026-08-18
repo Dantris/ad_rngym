@@ -4,6 +4,15 @@ import type { Prisma } from '@prisma/client';
 import { prisma } from '../db/prisma.js';
 import { requireAuth, type AuthRequest } from '../middleware/auth.js';
 import { findUserById } from '../models/User.js';
+import { getTrustSummaryMap } from '../services/trust.js';
+import {
+    buildPastActivityWhere,
+    getActualStartsAt,
+} from '../services/sessionState.js';
+import {
+    safeTrackTelemetryEvent,
+    TELEMETRY_EVENTS,
+} from '../services/telemetry.js';
 
 const router = Router();
 
@@ -22,7 +31,8 @@ const createReviewSchema = z.object({
  * - activity exists
  * - activity has acceptedByUserId
  * - not canceled
- * - in the past (startsAt < now)
+ * - actual meetup time is in the past
+ * - both people marked it completed
  * - current user is owner or acceptedByUserId
  * - target user is the other participant
  * - one review per (activityId, reviewerId) (upsert semantics)
@@ -57,6 +67,9 @@ router.post('/', requireAuth, async (req: AuthRequest, res) => {
             acceptedByUserId: true,
             canceledAt: true,
             startsAt: true,
+            confirmedStartsAt: true,
+            creatorOutcome: true,
+            acceptedOutcome: true,
         },
     });
 
@@ -71,10 +84,18 @@ router.post('/', requireAuth, async (req: AuthRequest, res) => {
             .status(409)
             .json({ error: 'No match for this activity yet' });
     }
-    if (act.startsAt > now) {
+    if (getActualStartsAt(act) > now) {
         return res
             .status(409)
             .json({ error: 'You can only review after the activity time' });
+    }
+    if (
+        act.creatorOutcome !== 'COMPLETED' ||
+        act.acceptedOutcome !== 'COMPLETED'
+    ) {
+        return res.status(409).json({
+            error: 'Reviews unlock once both people mark the session completed',
+        });
     }
 
     const meId = me.id;
@@ -112,8 +133,135 @@ router.post('/', requireAuth, async (req: AuthRequest, res) => {
         update: updateData,
     });
 
+    void safeTrackTelemetryEvent({
+        eventType: TELEMETRY_EVENTS.reviewSubmitted,
+        userId: meId,
+        activityId: act.id,
+        metadata: {
+            rating,
+            edited: review.updatedAt > review.createdAt,
+        },
+    });
+
     res.status(201).json({ review });
 
+});
+
+/**
+ * GET /api/reviews/pending
+ *
+ * Returns past matched activities that the current user has not reviewed yet.
+ */
+router.get('/pending', requireAuth, async (req: AuthRequest, res) => {
+    if (!req.user?.id) {
+        return res.status(401).json({ error: 'Unauthorized' });
+    }
+
+    const meId = req.user.id;
+    const pendingActivities = await prisma.activity.findMany({
+        where: {
+            acceptedByUserId: { not: null },
+            canceledAt: null,
+            creatorOutcome: 'COMPLETED',
+            acceptedOutcome: 'COMPLETED',
+            AND: [
+                buildPastActivityWhere(new Date()),
+                {
+                    OR: [{ userId: meId }, { acceptedByUserId: meId }],
+                },
+            ],
+            reviews: {
+                none: {
+                    reviewerId: meId,
+                },
+            },
+        },
+        orderBy: { startsAt: 'desc' },
+        take: 10,
+        select: {
+            id: true,
+            title: true,
+            startsAt: true,
+            type: true,
+            durationMin: true,
+            intensity: true,
+            userId: true,
+            acceptedByUserId: true,
+            confirmedStartsAt: true,
+        },
+    });
+
+    const partnerIds = Array.from(
+        new Set(
+            pendingActivities
+                .map((activity) =>
+                    activity.userId === meId
+                        ? activity.acceptedByUserId
+                        : activity.userId,
+                )
+                .filter((value): value is string => typeof value === 'string'),
+        ),
+    );
+
+    const [partners, trustMap] = await Promise.all([
+        partnerIds.length > 0
+            ? prisma.user.findMany({
+                  where: {
+                      id: { in: partnerIds },
+                  },
+                  select: {
+                      id: true,
+                      firstName: true,
+                      lastName: true,
+                      fitnessLevel: true,
+                      profilePicture: true,
+                      city: true,
+                      country: true,
+                  },
+              })
+            : Promise.resolve([]),
+        getTrustSummaryMap(partnerIds),
+    ]);
+
+    const partnerMap = new Map(partners.map((partner) => [partner.id, partner]));
+
+    res.json({
+        pending: pendingActivities
+            .map((activity) => {
+                const partnerId =
+                    activity.userId === meId
+                        ? activity.acceptedByUserId
+                        : activity.userId;
+                if (!partnerId) {
+                    return null;
+                }
+
+                const partner = partnerMap.get(partnerId);
+                if (!partner) {
+                    return null;
+                }
+
+                return {
+                    activityId: activity.id,
+                    title: activity.title,
+                    startsAt: activity.startsAt,
+                    confirmedStartsAt: activity.confirmedStartsAt,
+                    type: activity.type,
+                    durationMin: activity.durationMin,
+                    intensity: activity.intensity,
+                    partner: {
+                        ...partner,
+                        trust:
+                            trustMap.get(partnerId) ?? {
+                                averageRating: null,
+                                reviewCount: 0,
+                                completedSessions: 0,
+                            },
+                    },
+                };
+            })
+            .filter(Boolean),
+    });
 });
 
 /**
@@ -132,7 +280,7 @@ router.get('/me', requireAuth, async (req: AuthRequest, res) => {
 
     const meId = req.user.id;
 
-    const [agg, recent] = await Promise.all([
+    const [agg, recent, trustMap] = await Promise.all([
         prisma.review.groupBy({
             by: ['rating'],
             where: { targetUserId: meId },
@@ -164,6 +312,7 @@ router.get('/me', requireAuth, async (req: AuthRequest, res) => {
                 },
             },
         }),
+        getTrustSummaryMap([meId]),
     ]);
 
     const receivedCount = agg.reduce((sum, r) => sum + r._count._all, 0);
@@ -185,6 +334,8 @@ router.get('/me', requireAuth, async (req: AuthRequest, res) => {
     res.json({
         averageRating,
         receivedCount,
+        completedSessions:
+            trustMap.get(meId)?.completedSessions ?? 0,
         breakdown,
         recentReceived: recent,
     });

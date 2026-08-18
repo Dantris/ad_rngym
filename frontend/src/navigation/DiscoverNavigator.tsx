@@ -1,38 +1,34 @@
 // frontend/src/navigation/DiscoverNavigator.tsx
 import React from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { useAppTheme } from '../theme/appTheme';
+import type { ReportUserRouteParams } from '../types/safety';
+import type { PublicPartnerProfileParams } from '../types/profile';
 
 import HomeScreen from '../screens/home/HomeScreen';
-import TrainerProfileScreen from '../screens/discovery/TrainerProfileScreen';
+import PartnerProfileScreen from '../screens/discovery/PartnerProfileScreen';
+import ReportUserScreen from '../screens/safety/ReportUserScreen';
 
 export type DiscoverStackParamList = {
     DiscoverHome: undefined;
-    TrainerProfile: {
-        id: number;
-        name: string;
-        age?: number;
-        activity: string;
-        location: string;
-        followers: number;
-        posts: number;
-        following: number;
-        image?: string;
-    };
+    PartnerProfile: PublicPartnerProfileParams;
+    ReportUser: ReportUserRouteParams;
 };
 
 const Stack = createNativeStackNavigator<DiscoverStackParamList>();
 
 export default function DiscoverNavigator() {
+    const theme = useAppTheme();
     return (
         <Stack.Navigator
             screenOptions={{
                 headerShown: false,
-                contentStyle: { backgroundColor: '#000' },
+                contentStyle: { backgroundColor: theme.colors.background },
             }}
         >
             <Stack.Screen name="DiscoverHome" component={HomeScreen} />
-            {/* 👇 THIS is the bit that must be exactly like this */}
-            <Stack.Screen name="TrainerProfile" component={TrainerProfileScreen} />
+            <Stack.Screen name="PartnerProfile" component={PartnerProfileScreen} />
+            <Stack.Screen name="ReportUser" component={ReportUserScreen} />
         </Stack.Navigator>
     );
 }

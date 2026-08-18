@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { requireAuth, type AuthRequest } from '../middleware/auth.js';
 import {
+    removePushTokenForUser,
     savePushTokenForUser,
     sendPushToUser,
 } from '../services/pushNotifications.js';
@@ -58,6 +59,28 @@ router.post(
     },
 );
 
+router.delete(
+    '/push-token',
+    requireAuth,
+    async (req: AuthRequest, res) => {
+        if (!req.user?.id) {
+            return res.status(401).json({ error: 'Unauthorized' });
+        }
+
+        const parsed = pushTokenSchema.safeParse(req.body);
+        if (!parsed.success) {
+            return res.status(400).json({
+                error: 'Validation failed',
+                details: parsed.error.flatten(),
+            });
+        }
+
+        await removePushTokenForUser(req.user.id, parsed.data.token);
+
+        res.json({ ok: true });
+    },
+);
+
 /**
  * POST /api/notifications/push/test
  * Sends a test push notification to the current user (all their devices).
@@ -81,7 +104,12 @@ router.post(
 
         const { body, title } = parsed.data;
 
-        await sendPushToUser(req.user.id, body, title);
+        const sent = await sendPushToUser(req.user.id, body, title);
+        if (!sent) {
+            return res.status(409).json({
+                error: 'No registered push token found for this user yet',
+            });
+        }
 
         res.json({ ok: true });
     },
@@ -112,9 +140,14 @@ router.post(
         const { to, subject, message } = parsed.data;
         const target = to || req.user.email;
 
-        await sendSimpleEmail(target, subject, message);
+        const delivery = await sendSimpleEmail(target, subject, message);
+        if (!delivery.sent) {
+            return res.status(502).json({
+                error: 'The email provider rejected the test message.',
+            });
+        }
 
-        res.json({ ok: true });
+        return res.json({ ok: true });
     },
 );
 

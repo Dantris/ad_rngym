@@ -4,12 +4,15 @@ import { Prisma } from '@prisma/client';
 import { prisma } from '../db/prisma.js';
 
 // What you return externally
-export type User = SharedUser;
+export type User = SharedUser & {
+    profilePictures?: string[];
+};
 
 // Internal (DB) includes password hash
 export interface UserWithPassword extends Omit<User, 'location'> {
     password: string;
     location: { latitude: number; longitude: number; address?: string; city?: string; country?: string };
+    profilePictures?: string[];
 }
 
 // Create
@@ -33,6 +36,8 @@ export const createUser = async (userData: {
             interests: [],     // JSON array
             latitude: 0,
             longitude: 0,
+            profilePictures: [],
+            discoveryRadiusKm: 25,
             isVerified: false,
         },
     });
@@ -61,7 +66,8 @@ export const updateUser = async (
     updates: Partial<
         Pick<
             UserWithPassword,
-            'firstName' | 'lastName' | 'bio' | 'fitnessLevel' | 'interests' | 'location' | 'profilePicture' | 'isVerified'
+            'firstName' | 'lastName' | 'bio' | 'fitnessLevel' | 'interests' | 'location' | 'profilePicture' | 'profilePictures' | 'isVerified'
+            | 'discoveryRadiusKm'
         >
     >
 ): Promise<UserWithPassword | undefined> => {
@@ -77,6 +83,21 @@ export const updateUser = async (
             // Treat "" as a request to clear the picture
             data.profilePicture =
                 updates.profilePicture.trim() === '' ? null : updates.profilePicture;
+        }
+        if (updates.profilePictures !== undefined) {
+            const photoList = Array.isArray(updates.profilePictures)
+                ? updates.profilePictures
+                : [];
+            const cleanedPhotos = photoList
+                .map((photo) => photo.trim())
+                .filter(Boolean)
+                .slice(0, 5);
+
+            data.profilePictures = { set: cleanedPhotos };
+            data.profilePicture = cleanedPhotos[0] ?? null;
+        }
+        if (updates.discoveryRadiusKm !== undefined) {
+            data.discoveryRadiusKm = updates.discoveryRadiusKm;
         }
         if (updates.isVerified !== undefined) data.isVerified = updates.isVerified;
         // interests is JSON in DB; accept string[]
@@ -128,6 +149,7 @@ function mapDbToModel(db: any): UserWithPassword {
         gender: db.gender as Gender,
         fitnessLevel: db.fitnessLevel as FitnessLevel,
         interests: interestsArray,
+        discoveryRadiusKm: db.discoveryRadiusKm ?? 25,
         location: {
             latitude: db.latitude,
             longitude: db.longitude,
@@ -143,6 +165,11 @@ function mapDbToModel(db: any): UserWithPassword {
 
     // attach optional fields only when non-null
     if (db.profilePicture !== null) (base as any).profilePicture = db.profilePicture as string;
+    if (Array.isArray(db.profilePictures) && db.profilePictures.length > 0) {
+        (base as any).profilePictures = db.profilePictures.filter(
+            (value: unknown) => typeof value === 'string' && value.length > 0,
+        ) as string[];
+    }
     if (db.bio !== null) (base as any).bio = db.bio as string;
 
     return base;

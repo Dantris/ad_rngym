@@ -34,6 +34,15 @@ export async function savePushTokenForUser(
     });
 }
 
+export async function removePushTokenForUser(userId: string, token: string) {
+    await prisma.pushToken.deleteMany({
+        where: {
+            userId,
+            token,
+        },
+    });
+}
+
 /**
  * Fetch all Expo tokens for a user.
  */
@@ -110,7 +119,7 @@ export async function sendPushToUser(
     const tokens = await getPushTokensForUser(userId);
     if (!tokens.length) {
         console.log('[PUSH] No tokens for user', userId);
-        return;
+        return false;
     }
 
     // Build the message without forcing `data` to be `undefined` on the object
@@ -121,4 +130,5 @@ export async function sendPushToUser(
     if (data) msg.data = data;
 
     await sendExpoPush(tokens, msg);
+    return true;
 }

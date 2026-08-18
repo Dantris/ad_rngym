@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>FitPartner Moderation</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #0b1220;
+        --panel: #111b30;
+        --panel-2: #17233d;
+        --line: #263657;
+        --text: #edf4ff;
+        --muted: #92a5c6;
+        --blue: #4a82ff;
+        --blue-soft: #18305f;
+        --green: #35b47f;
+        --amber: #f2b94b;
+        --red: #ef6a72;
+      }
+
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        background: linear-gradient(180deg, #0a1020, #0f172a 30%, #0a1020);
+        color: var(--text);
+      }
+      .shell {
+        max-width: 1440px;
+        margin: 0 auto;
+        padding: 24px;
+      }
+      .topbar {
+        display: flex;
+        gap: 16px;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 18px;
+      }
+      .title h1 {
+        margin: 0;
+        font-size: 28px;
+      }
+      .title p {
+        margin: 6px 0 0;
+        color: var(--muted);
+      }
+      .auth {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        background: rgba(17, 27, 48, 0.8);
+        border: 1px solid var(--line);
+        border-radius: 18px;
+        padding: 12px;
+      }
+      input, select, button {
+        font: inherit;
+      }
+      .auth input, .filters input, .filters select, .detail select {
+        background: #09101d;
+        color: var(--text);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 11px 12px;
+      }
+      button {
+        border: 0;
+        border-radius: 12px;
+        padding: 11px 14px;
+        font-weight: 700;
+        cursor: pointer;
+      }
+      .primary {
+        background: linear-gradient(135deg, #6292ff, #3f73f0);
+        color: white;
+      }
+      .ghost {
+        background: #101a2d;
+        color: var(--text);
+        border: 1px solid var(--line);
+      }
+      .summary {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 14px;
+        margin-bottom: 18px;
+      }
+      .ops-section {
+        background: rgba(17, 27, 48, 0.88);
+        border: 1px solid var(--line);
+        border-radius: 24px;
+        padding: 18px;
+        margin-bottom: 18px;
+      }
+      .ops-header {
+        margin-bottom: 14px;
+      }
+      .ops-header h2 {
+        margin: 0;
+        font-size: 18px;
+      }
+      .ops-header p {
+        margin: 6px 0 0;
+        color: var(--muted);
+        font-size: 14px;
+      }
+      .ops-grid {
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        gap: 12px;
+      }
+      .ops-card {
+        background: #10192c;
+        border: 1px solid var(--line);
+        border-radius: 18px;
+        padding: 14px;
+      }
+      .ops-card .label {
+        color: var(--muted);
+        font-size: 12px;
+        margin-bottom: 8px;
+      }
+      .ops-card .value {
+        font-size: 26px;
+        font-weight: 900;
+      }
+      .ops-card .note {
+        color: var(--muted);
+        font-size: 12px;
+        margin-top: 8px;
+      }
+      .ops-errors {
+        margin-top: 14px;
+        display: grid;
+        gap: 10px;
+      }
+      .ops-error-item {
+        background: #10192c;
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        padding: 12px 14px;
+      }
+      .ops-error-item strong {
+        display: block;
+        margin-bottom: 4px;
+      }
+      .ops-error-item .meta {
+        display: block;
+        margin-top: 6px;
+      }
+      .metric {
+        background: rgba(17, 27, 48, 0.88);
+        border: 1px solid var(--line);
+        border-radius: 20px;
+        padding: 16px;
+      }
+      .metric .label {
+        color: var(--muted);
+        font-size: 13px;
+        margin-bottom: 8px;
+      }
+      .metric .value {
+        font-size: 30px;
+        font-weight: 900;
+      }
+      .filters {
+        display: grid;
+        grid-template-columns: 1.3fr 0.8fr 0.8fr auto;
+        gap: 12px;
+        margin-bottom: 18px;
+      }
+      .layout {
+        display: grid;
+        grid-template-columns: 520px minmax(0, 1fr);
+        gap: 18px;
+      }
+      .panel {
+        background: rgba(17, 27, 48, 0.88);
+        border: 1px solid var(--line);
+        border-radius: 24px;
+        min-height: 620px;
+        overflow: hidden;
+      }
+      .panel-header {
+        padding: 18px 18px 14px;
+        border-bottom: 1px solid var(--line);
+      }
+      .panel-header h2 {
+        margin: 0;
+        font-size: 18px;
+      }
+      .panel-header p {
+        margin: 6px 0 0;
+        color: var(--muted);
+        font-size: 14px;
+      }
+      .list {
+        padding: 12px;
+        display: grid;
+        gap: 10px;
+      }
+      .report-card {
+        background: #111a2d;
+        border: 1px solid var(--line);
+        border-radius: 18px;
+        padding: 14px;
+        cursor: pointer;
+      }
+      .report-card.active {
+        border-color: #5d8fff;
+        box-shadow: 0 0 0 1px rgba(93, 143, 255, 0.35);
+      }
+      .report-card h3 {
+        margin: 0 0 8px;
+        font-size: 16px;
+      }
+      .row, .status-row {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+        align-items: center;
+      }
+      .meta {
+        color: var(--muted);
+        font-size: 13px;
+      }
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        border-radius: 999px;
+        padding: 6px 10px;
+        font-size: 12px;
+        font-weight: 800;
+        border: 1px solid transparent;
+      }
+      .status-open { background: rgba(239, 106, 114, 0.14); color: #ff9ca5; border-color: rgba(239, 106, 114, 0.25); }
+      .status-reviewed { background: rgba(242, 185, 75, 0.12); color: #ffd37a; border-color: rgba(242, 185, 75, 0.25); }
+      .status-closed { background: rgba(53, 180, 127, 0.12); color: #8ff0be; border-color: rgba(53, 180, 127, 0.25); }
+      .reason {
+        background: var(--blue-soft);
+        color: #b9d1ff;
+        border-color: rgba(96, 143, 255, 0.2);
+      }
+      .body {
+        color: #d9e5fb;
+        line-height: 1.45;
+        margin-top: 10px;
+      }
+      .detail {
+        padding: 18px;
+        display: grid;
+        gap: 16px;
+      }
+      .section {
+        background: #10192c;
+        border: 1px solid var(--line);
+        border-radius: 18px;
+        padding: 16px;
+      }
+      .section h3 {
+        margin: 0 0 10px;
+        font-size: 15px;
+      }
+      .kv {
+        display: grid;
+        grid-template-columns: 110px 1fr;
+        gap: 10px;
+        font-size: 14px;
+        color: var(--muted);
+      }
+      .kv strong {
+        color: var(--text);
+      }
+      .detail-actions {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+      }
+      .empty {
+        padding: 30px 18px;
+        color: var(--muted);
+      }
+      .error {
+        color: #ff98a1;
+        margin-top: 8px;
+        font-size: 14px;
+      }
+      @media (max-width: 1080px) {
+        .summary, .filters, .layout {
+          grid-template-columns: 1fr;
+        }
+        .ops-grid {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="shell">
+      <div class="topbar">
+        <div class="title">
+          <h1>FitPartner Moderation</h1>
+          <p>Internal report queue for support and safety review.</p>
+        </div>
+        <div class="auth">
+          <input id="adminKey" type="password" placeholder="Enter admin key" />
+          <button class="ghost" id="toggleKeyBtn" type="button">Show</button>
+          <button class="primary" id="saveKeyBtn">Unlock</button>
+          <button class="ghost" id="clearKeyBtn">Clear</button>
+        </div>
+      </div>
+
+      <div class="ops-section">
+        <div class="ops-header">
+          <h2>Ops Snapshot</h2>
+          <p>Quick funnel and reliability health for the last 24 hours or 7 days.</p>
+        </div>
+        <div class="ops-grid">
+          <div class="ops-card"><div class="label">New users</div><div class="value" id="opsNewUsers7d">0</div><div class="note">Last 7 days</div></div>
+          <div class="ops-card"><div class="label">Requests created</div><div class="value" id="opsActivitiesCreated7d">0</div><div class="note">Last 7 days</div></div>
+          <div class="ops-card"><div class="label">Interests sent</div><div class="value" id="opsInterestsSent7d">0</div><div class="note">Last 7 days</div></div>
+          <div class="ops-card"><div class="label">Matches created</div><div class="value" id="opsMatchesCreated7d">0</div><div class="note">Last 7 days</div></div>
+          <div class="ops-card"><div class="label">Messages sent</div><div class="value" id="opsMessagesSent24h">0</div><div class="note">Last 24 hours</div></div>
+          <div class="ops-card"><div class="label">Reviews submitted</div><div class="value" id="opsReviewsSubmitted7d">0</div><div class="note">Last 7 days</div></div>
+          <div class="ops-card"><div class="label">Onboarding done</div><div class="value" id="opsOnboardingCompleted7d">0</div><div class="note">Last 7 days</div></div>
+          <div class="ops-card"><div class="label">Photo uploads</div><div class="value" id="opsPhotoUploads7d">0</div><div class="note">Last 7 days</div></div>
+          <div class="ops-card"><div class="label">Open reports</div><div class="value" id="opsOpenReports">0</div><div class="note">Current queue</div></div>
+          <div class="ops-card"><div class="label">Backend errors</div><div class="value" id="opsBackendErrors24h">0</div><div class="note">Last 24 hours</div></div>
+        </div>
+        <div class="ops-errors" id="recentErrorsList">
+          <div class="empty">Unlock the panel to load recent backend errors and upload failures.</div>
+        </div>
+      </div>
+
+      <div class="summary">
+        <div class="metric"><div class="label">Open</div><div class="value" id="openCount">0</div></div>
+        <div class="metric"><div class="label">Reviewed</div><div class="value" id="reviewedCount">0</div></div>
+        <div class="metric"><div class="label">Closed</div><div class="value" id="closedCount">0</div></div>
+        <div class="metric"><div class="label">Total</div><div class="value" id="totalCount">0</div></div>
+      </div>
+
+      <div class="filters">
+        <input id="searchInput" placeholder="Search email, name, activity, or report details" />
+        <select id="statusFilter">
+          <option value="">All statuses</option>
+          <option value="OPEN">Open</option>
+          <option value="REVIEWED">Reviewed</option>
+          <option value="CLOSED">Closed</option>
+        </select>
+        <select id="reasonFilter">
+          <option value="">All reasons</option>
+          <option value="SPAM">Spam</option>
+          <option value="HARASSMENT">Harassment</option>
+          <option value="FAKE_PROFILE">Fake profile</option>
+          <option value="NO_SHOW">No-show</option>
+          <option value="UNSAFE_BEHAVIOR">Unsafe behavior</option>
+          <option value="OTHER">Other</option>
+        </select>
+        <button class="primary" id="refreshBtn">Refresh</button>
+      </div>
+
+      <div id="errorBox" class="error"></div>
+
+      <div class="layout">
+        <div class="panel">
+          <div class="panel-header">
+            <h2>Reports</h2>
+            <p>Newest and highest-priority items first.</p>
+          </div>
+          <div class="list" id="reportList"></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <h2>Report Detail</h2>
+            <p>Review context, then update the moderation status.</p>
+          </div>
+          <div class="detail" id="detailView">
+            <div class="empty">Select a report to inspect it.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <script src="/admin/moderation.js"></script>
+  </body>
+</html>

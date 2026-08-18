@@ -1,4 +1,5 @@
 // src/api/fitpartnerClient.ts
+import { API_BASE_URL } from '../constants/config';
 
 // If you have @fitpartner/shared in the app too, you can import
 // ActivityType, FitnessLevel, etc. For now we'll keep these inline / loose.
@@ -19,6 +20,7 @@ export interface User {
     gender: string;
     fitnessLevel: string;
     interests: string[];
+    discoveryRadiusKm: number;
     location?: UserLocation;
     profilePicture?: string | null;
     bio?: string | null;
@@ -39,6 +41,7 @@ export interface Activity {
     title: string;
     notes?: string | null;
     startsAt: string;
+    visibilityRadiusKm: number;
     durationMin: number;
     intensity?: string | null;
     createdAt: string;
@@ -129,8 +132,7 @@ export class FitpartnerClient {
     constructor(opts: FitpartnerClientOptions = {}) {
         this.baseUrl =
             opts.baseUrl ||
-            process.env.EXPO_PUBLIC_API_BASE_URL ||
-            process.env.API_BASE_URL ||
+            API_BASE_URL ||
             'http://localhost:3000/api';
     }
 

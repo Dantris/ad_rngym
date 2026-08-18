@@ -664,7 +664,7 @@ const swaggerDoc: OpenAPIV3.Document = {
                 ],
                 responses: {
                     200: {
-                        description: 'Suggestions',
+                        description: 'Suggestions plus discovery state context',
                         content: {
                             'application/json': {
                                 schema: {
@@ -672,10 +672,137 @@ const swaggerDoc: OpenAPIV3.Document = {
                                     properties: {
                                         suggestions: {
                                             type: 'array',
-                                            items: { $ref: '#/components/schemas/Activity' },
+                                            items: {
+                                                type: 'object',
+                                                properties: {
+                                                    activityId: { type: 'string', format: 'uuid' },
+                                                    title: { type: 'string' },
+                                                    type: { type: 'string' },
+                                                    notes: { type: 'string', nullable: true },
+                                                    startsAt: {
+                                                        type: 'string',
+                                                        format: 'date-time',
+                                                    },
+                                                    isFlexibleSchedule: {
+                                                        type: 'boolean',
+                                                    },
+                                                    durationMin: { type: 'integer' },
+                                                    intensity: {
+                                                        type: 'string',
+                                                        nullable: true,
+                                                    },
+                                                    distanceKm: { type: 'number' },
+                                                    locationLabel: {
+                                                        type: 'string',
+                                                    },
+                                                    creator: {
+                                                        type: 'object',
+                                                        properties: {
+                                                            id: {
+                                                                type: 'string',
+                                                                format: 'uuid',
+                                                            },
+                                                            firstName: {
+                                                                type: 'string',
+                                                            },
+                                                            lastName: {
+                                                                type: 'string',
+                                                            },
+                                                            age: { type: 'integer' },
+                                                            fitnessLevel: {
+                                                                type: 'string',
+                                                            },
+                                                            bio: {
+                                                                type: 'string',
+                                                                nullable: true,
+                                                            },
+                                                            profilePicture: {
+                                                                type: 'string',
+                                                                nullable: true,
+                                                            },
+                                                            city: {
+                                                                type: 'string',
+                                                                nullable: true,
+                                                            },
+                                                            country: {
+                                                                type: 'string',
+                                                                nullable: true,
+                                                            },
+                                                        },
+                                                        required: [
+                                                            'id',
+                                                            'firstName',
+                                                            'lastName',
+                                                            'age',
+                                                            'fitnessLevel',
+                                                        ],
+                                                    },
+                                                },
+                                                required: [
+                                                    'activityId',
+                                                    'title',
+                                                    'type',
+                                                    'startsAt',
+                                                    'isFlexibleSchedule',
+                                                    'durationMin',
+                                                    'distanceKm',
+                                                    'locationLabel',
+                                                    'creator',
+                                                ],
+                                            },
+                                        },
+                                        context: {
+                                            type: 'object',
+                                            properties: {
+                                                state: {
+                                                    type: 'string',
+                                                    enum: [
+                                                        'ready',
+                                                        'needs_location',
+                                                        'needs_verification',
+                                                        'empty',
+                                                    ],
+                                                },
+                                                requestedRadiusKm: {
+                                                    type: 'number',
+                                                },
+                                                usedRadiusKm: {
+                                                    type: 'number',
+                                                },
+                                                searchExpanded: {
+                                                    type: 'boolean',
+                                                },
+                                                totalSuggestions: {
+                                                    type: 'integer',
+                                                },
+                                                headline: { type: 'string' },
+                                                message: { type: 'string' },
+                                                action: {
+                                                    type: 'string',
+                                                    enum: [
+                                                        'none',
+                                                        'refresh',
+                                                        'open_profile',
+                                                        'clear_filters',
+                                                    ],
+                                                },
+                                                nearestSuggestionDistanceKm: {
+                                                    type: 'number',
+                                                },
+                                            },
+                                            required: [
+                                                'state',
+                                                'requestedRadiusKm',
+                                                'usedRadiusKm',
+                                                'searchExpanded',
+                                                'totalSuggestions',
+                                                'headline',
+                                                'message',
+                                                'action',
+                                            ],
                                         },
                                     },
-                                    required: ['suggestions'],
+                                    required: ['suggestions', 'context'],
                                 },
                             },
                         },

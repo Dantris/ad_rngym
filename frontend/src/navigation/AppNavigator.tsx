@@ -1,50 +1,42 @@
 // src/navigation/AppNavigator.tsx
-import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, View } from 'react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import React from 'react';
 import { useAuth } from '../store/AuthProvider';
+import OnboardingScreen from '../screens/auth/OnboardingScreen';
 import AuthNavigator from './AuthNavigator';
 import MainNavigator from './MainNavigator';
-
-const ONBOARD_KEY = 'fp_onboarded';
+import { getAccountReadiness } from '../utils/account';
+import { flushPendingAuthNavigation } from './navigationRef';
+import LaunchSplashScreen from '../screens/system/LaunchSplashScreen';
 
 export default function AppNavigator() {
     const { user, loading } = useAuth();
-    const [onboarded, setOnboarded] = useState<boolean | null>(null);
+    const readiness = getAccountReadiness(user);
+    const [minimumSplashDone, setMinimumSplashDone] = React.useState(false);
 
-    useEffect(() => {
-        (async () => {
-            try {
-                const v = await AsyncStorage.getItem(ONBOARD_KEY);
-                setOnboarded(v === '1');
-            } catch {
-                // if storage fails, just let them in
-                setOnboarded(true);
-            }
-        })();
+    React.useEffect(() => {
+        if (!user) {
+            flushPendingAuthNavigation();
+        }
+    }, [user]);
+
+    React.useEffect(() => {
+        const timeout = setTimeout(() => {
+            setMinimumSplashDone(true);
+        }, 2200);
+
+        return () => clearTimeout(timeout);
     }, []);
 
-    if (loading || onboarded === null) {
-        return (
-            <View
-                style={{
-                    flex: 1,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                }}
-            >
-                <ActivityIndicator />
-            </View>
-        );
+    if (loading || !minimumSplashDone) {
+        return <LaunchSplashScreen />;
     }
 
     if (!user) {
-        return (
-            <AuthNavigator
-                onboarded={onboarded}
-                setOnboarded={setOnboarded}
-            />
-        );
+        return <AuthNavigator />;
+    }
+
+    if (!readiness.onboardingComplete) {
+        return <OnboardingScreen onDone={async () => {}} />;
     }
 
     return <MainNavigator />;

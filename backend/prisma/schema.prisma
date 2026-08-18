@@ -6,8 +6,44 @@ generator client {
 }
 
 datasource db {
-  provider = "sqlite"
+  provider = "postgresql"
   url      = env("DATABASE_URL")
+}
+
+enum SessionOutcome {
+  COMPLETED
+  CANCELED
+  NO_SHOW
+}
+
+enum SessionCheckInStatus {
+  ON_MY_WAY
+  RUNNING_LATE
+  ARRIVED
+}
+
+enum SafetyReportReason {
+  INAPPROPRIATE_FLIRTING_OR_SEXUAL_MESSAGE
+  SPAM
+  HARASSMENT
+  FAKE_PROFILE
+  NO_SHOW
+  UNSAFE_BEHAVIOR
+  OTHER
+}
+
+enum ActivityInterestStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  WAITLISTED
+  CANCELED
+}
+
+enum SafetyReportStatus {
+  OPEN
+  REVIEWED
+  CLOSED
 }
 
 model User {
@@ -26,6 +62,8 @@ model User {
   city           String?
   country        String?
   profilePicture String?
+  profilePictures String[] @default([])
+  discoveryRadiusKm Int    @default(25)
   bio            String?
   isVerified     Boolean  @default(false)
   createdAt      DateTime @default(now())
@@ -33,9 +71,17 @@ model User {
 
   Activity          Activity[]
   VerificationToken VerificationToken[]
+  PasswordResetToken PasswordResetToken[]
+  AuthSession      AuthSession[]
   PushTokens        PushToken[]
   messagesSent      Message[]           @relation("MessageSender")
   messagesReceived  Message[]           @relation("MessageRecipient")
+  activityInterests ActivityInterest[]
+  blocksInitiated   UserBlock[]         @relation("Blocker")
+  blocksReceived    UserBlock[]         @relation("BlockedUser")
+  reportsFiled      UserReport[]        @relation("Reporter")
+  reportsAgainstMe  UserReport[]        @relation("ReportedUser")
+  telemetryEvents   TelemetryEvent[]
 
   // Reviews
   reviewsByMe    Review[] @relation("ReviewsByMe")
@@ -49,21 +95,36 @@ model Activity {
   title       String
   notes       String?
   startsAt    DateTime
+  visibilityRadiusKm Int @default(25)
+  isFlexibleSchedule Boolean  @default(false)
+  confirmedStartsAt DateTime?
+  meetingPoint String?
+  meetingNotes String?
   durationMin Int
+  maxParticipants Int @default(1)
   intensity   String?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
   acceptedByUserId String?
   canceledAt       DateTime?
+  creatorOutcome   SessionOutcome?
+  acceptedOutcome  SessionOutcome?
+  creatorCheckInStatus SessionCheckInStatus?
+  creatorCheckInAt DateTime?
+  acceptedCheckInStatus SessionCheckInStatus?
+  acceptedCheckInAt DateTime?
 
   user User @relation(fields: [userId], references: [id])
 
   // Messages tied to this activity's chat
   messages Message[]
+  interests ActivityInterest[]
 
   // Reviews for this activity
   reviews Review[]
+  reports UserReport[]
+  telemetryEvents TelemetryEvent[]
 
   @@index([userId, startsAt])
   @@index([startsAt])
@@ -83,6 +144,37 @@ model VerificationToken {
 
   @@index([userId])
   @@index([expiresAt])
+}
+
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model AuthSession {
+  id               String    @id @default(cuid())
+  userId           String
+  refreshTokenHash String    @unique
+  expiresAt        DateTime
+  revokedAt        DateTime?
+  lastUsedAt       DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@index([revokedAt])
 }
 
 model PushToken {
@@ -116,6 +208,26 @@ model Message {
   @@index([recipientId, readAt])
 }
 
+model ActivityInterest {
+  id         String   @id @default(cuid())
+  activityId String
+  userId     String
+  message    String?
+  status     ActivityInterestStatus @default(PENDING)
+  decidedAt  DateTime?
+  decidedByUserId String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  activity Activity @relation(fields: [activityId], references: [id], onDelete: Cascade)
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([activityId, userId])
+  @@index([activityId, createdAt])
+  @@index([activityId, status, createdAt])
+  @@index([userId, createdAt])
+}
+
 model Review {
   id           String   @id @default(cuid())
   activityId   String
@@ -132,4 +244,56 @@ model Review {
 
   @@unique([activityId, reviewerId]) // one review per activity per reviewer
   @@index([targetUserId])
+}
+
+model UserBlock {
+  id            String   @id @default(cuid())
+  blockerId     String
+  blockedUserId String
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  blocker     User @relation("Blocker", fields: [blockerId], references: [id], onDelete: Cascade)
+  blockedUser User @relation("BlockedUser", fields: [blockedUserId], references: [id], onDelete: Cascade)
+
+  @@unique([blockerId, blockedUserId])
+  @@index([blockerId])
+  @@index([blockedUserId])
+}
+
+model UserReport {
+  id           String             @id @default(cuid())
+  reporterId   String
+  targetUserId String
+  activityId   String?
+  reason       SafetyReportReason
+  details      String?
+  status       SafetyReportStatus @default(OPEN)
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+
+  reporter   User     @relation("Reporter", fields: [reporterId], references: [id], onDelete: Cascade)
+  targetUser User     @relation("ReportedUser", fields: [targetUserId], references: [id], onDelete: Cascade)
+  activity   Activity? @relation(fields: [activityId], references: [id], onDelete: SetNull)
+
+  @@index([reporterId, createdAt])
+  @@index([targetUserId, createdAt])
+  @@index([activityId])
+  @@index([status, createdAt])
+}
+
+model TelemetryEvent {
+  id         String   @id @default(cuid())
+  eventType  String
+  userId     String?
+  activityId String?
+  metadata   Json?
+  createdAt  DateTime @default(now())
+
+  user     User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+  activity Activity? @relation(fields: [activityId], references: [id], onDelete: SetNull)
+
+  @@index([eventType, createdAt])
+  @@index([userId, createdAt])
+  @@index([activityId, createdAt])
 }

@@ -20,6 +20,14 @@ export enum ActivityStatus {
     CANCELLED = 'CANCELLED'
 }
 
+export enum ActivityInterestStatus {
+    PENDING = 'PENDING',
+    ACCEPTED = 'ACCEPTED',
+    DECLINED = 'DECLINED',
+    WAITLISTED = 'WAITLISTED',
+    CANCELED = 'CANCELED'
+}
+
 export interface Activity {
     id: string;
     creatorId: string;
@@ -38,6 +46,18 @@ export interface Activity {
     participantIds: string[];
     status: ActivityStatus;
     fitnessLevel: string;
+    createdAt: Date;
+    updatedAt: Date;
+}
+
+export interface ActivityInterest {
+    id: string;
+    activityId: string;
+    userId: string;
+    message?: string | null;
+    status: ActivityInterestStatus;
+    decidedAt?: Date | null;
+    decidedByUserId?: string | null;
     createdAt: Date;
     updatedAt: Date;
 }
