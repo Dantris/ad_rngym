@@ -40,3 +40,44 @@ frontend/android/app/build/
 # Expo
 frontend/.expo/
 frontend/expo-env.d.ts
+
+# Environment files
+backend/.env
+backend/.env.*
+!backend/.env.example
+
+frontend/.env
+frontend/.env.*
+!frontend/.env.example
+
+# Dependencies
+**/node_modules/
+
+# Backend build/test output
+backend/dist/
+backend/coverage/
+
+# React Native / Android
+frontend/android/.gradle/
+frontend/android/app/build/
+frontend/android/build/
+frontend/*.jks
+frontend/*.keystore
+
+# React Native / iOS
+frontend/ios/Pods/
+frontend/ios/build/
+
+# Expo, if used
+frontend/.expo/
+frontend/.expo-shared/
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# OS
+.DS_Store
+Thumbs.db
